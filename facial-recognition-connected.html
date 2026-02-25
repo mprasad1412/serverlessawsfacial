@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facial Recognition Access Control - AWS Connected</title>
+    <script src="https://sdk.amazonaws.com/js/aws-sdk-2.1259.0.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .aws-badge {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #f0f8ff;
+            border-radius: 10px;
+            font-size: 0.9em;
+            color: #667eea;
+        }
+        
+        .upload-section {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            background: #f8f9ff;
+            transition: all 0.3s;
+        }
+        
+        .upload-section:hover {
+            border-color: #764ba2;
+            background: #f0f1ff;
+        }
+        
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .upload-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: transform 0.2s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+        
+        .upload-btn:active {
+            transform: translateY(0);
+        }
+        
+        .preview-section {
+            margin-top: 30px;
+            text-align: center;
+        }
+        
+        #imagePreview {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            display: none;
+            margin: 20px auto;
+        }
+        
+        .result-box {
+            margin-top: 30px;
+            padding: 30px;
+            border-radius: 15px;
+            display: none;
+            animation: slideIn 0.5s;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .result-granted {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+        
+        .result-denied {
+            background: linear-gradient(135deg, #ee0979 0%, #ff6a00 100%);
+            color: white;
+        }
+        
+        .result-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+        
+        .result-status {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .result-details {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .loading {
+            display: none;
+            margin-top: 20px;
+        }
+        
+        .loading-text {
+            margin-top: 15px;
+            color: #667eea;
+            font-size: 0.95em;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .instructions {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 30px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .instructions h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ul {
+            list-style-position: inside;
+            color: #666;
+        }
+        
+        .instructions li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Facial Recognition Access Control</h1>
+        <p class="subtitle">AWS Rekognition • Lambda • DynamoDB</p>
+        
+        <div class="aws-badge">
+            ✓ Connected to AWS Sydney Region (ap-southeast-2)
+        </div>
+        
+        <div class="upload-section">
+            <div class="upload-icon">📸</div>
+            <h2 style="margin-bottom: 15px; color: #667eea;">Upload Visitor Photo</h2>
+            <p style="color: #666; margin-bottom: 20px;">Image will be uploaded to S3 and processed by AWS Rekognition</p>
+            <label for="fileInput">
+                <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                    Choose Image
+                </button>
+            </label>
+            <input type="file" id="fileInput" accept="image/jpeg,image/jpg,image/png" onchange="handleImageUpload(event)">
+            <p style="margin-top: 15px; color: #999; font-size: 0.9em;">Supported: JPG, JPEG, PNG</p>
+        </div>
+        
+        <div class="preview-section">
+            <img id="imagePreview" alt="Preview">
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p class="loading-text" id="loadingText">Uploading to S3...</p>
+            </div>
+            
+            <div class="result-box" id="resultBox">
+                <div class="result-icon" id="resultIcon"></div>
+                <div class="result-status" id="resultStatus"></div>
+                <div class="result-details" id="resultDetails"></div>
+            </div>
+        </div>
+        
+        <div class="instructions">
+            <h3>📋 System Architecture</h3>
+            <ul>
+                <li>Browser uploads photo to S3 bucket via AWS SDK</li>
+                <li>S3 event triggers Lambda function automatically</li>
+                <li>Lambda uses Amazon Rekognition to match face</li>
+                <li>Results logged to DynamoDB table</li>
+                <li>Web interface queries DynamoDB for decision</li>
+            </ul>
+        </div>
+    </div>
+    
+    <script>
+        // ============== CONFIGURATION ==============
+        // REPLACE THESE VALUES WITH YOURS:
+        
+        const IDENTITY_POOL_ID = 'ap-southeast-2:09e5012f-7541-4b36-9349-a688eaa32445'; // e.g., 'ap-southeast-2:xxxx-xxxx-xxxx'
+        const BUCKET_NAME = 'facial-recognition-visitors-mahendra';
+        const DYNAMODB_TABLE = 'facial-recognition-logs';
+        const AWS_REGION = 'ap-southeast-2';
+        
+        // ===========================================
+
+        // Initialize AWS SDK
+        AWS.config.region = AWS_REGION;
+        AWS.config.credentials = new AWS.CognitoIdentityCredentials({
+            IdentityPoolId: IDENTITY_POOL_ID,
+        });
+
+        const s3 = new AWS.S3({ apiVersion: '2006-03-01' });
+        const dynamodb = new AWS.DynamoDB.DocumentClient();
+
+        async function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            console.log('Selected file:', file.name);
+            
+            // Reset UI
+            document.getElementById('resultBox').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('loadingText').textContent = 'Uploading to S3...';
+            
+            // Show image preview
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const preview = document.getElementById('imagePreview');
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+
+            // Generate unique filename to avoid conflicts
+            const timestamp = Date.now();
+            const fileName = `${timestamp}-${file.name}`;
+            
+            // Upload to S3
+            const uploadParams = {
+                Bucket: BUCKET_NAME,
+                Key: fileName,
+                Body: file,
+                ContentType: file.type
+            };
+
+            try {
+                console.log('Uploading to S3...');
+                await s3.putObject(uploadParams).promise();
+                console.log('Upload successful!');
+                
+                document.getElementById('loadingText').textContent = 'Analyzing with AWS Rekognition...';
+                
+                // Wait for Lambda to process (5 seconds)
+                await new Promise(resolve => setTimeout(resolve, 5000));
+                
+                // Poll DynamoDB for results
+                await pollDynamoDB(fileName);
+                
+            } catch (error) {
+                console.error('Upload error:', error);
+                document.getElementById('loading').style.display = 'none';
+                alert('Error uploading image: ' + error.message + 
+                '\n\nPlease check:\n1. Identity Pool ID is correct\n2. IAM permissions are set\n3. CORS is enabled on S3 bucket');
+            }
+        }
+
+        async function pollDynamoDB(fileName, attempt = 1) {
+            console.log(`Polling DynamoDB (attempt ${attempt})...`);
+            
+            document.getElementById('loadingText').textContent = `Checking results (attempt ${attempt})...`;
+            
+            const params = {
+                TableName: DYNAMODB_TABLE,
+                FilterExpression: 'filename = :fn',
+                ExpressionAttributeValues: {
+                    ':fn': fileName
+                }
+            };
+
+            try {
+                const result = await dynamodb.scan(params).promise();
+                
+                if (result.Items && result.Items.length > 0) {
+                    console.log('Found result:', result.Items[0]);
+                    displayResult(result.Items[0]);
+                } else if (attempt < 3) {
+                    // Retry up to 3 times
+                    await new Promise(resolve => setTimeout(resolve, 3000));
+                    await pollDynamoDB(fileName, attempt + 1);
+                } else {
+                    // Timeout after 3 attempts
+                    document.getElementById('loading').style.display = 'none';
+                    alert('Timeout: Could not retrieve results from DynamoDB.\n\nPossible reasons:\n1. Lambda function may not have executed\n2. Check CloudWatch logs\n3. Verify S3 trigger is configured');
+                }
+            } catch (error) {
+                console.error('DynamoDB error:', error);
+                document.getElementById('loading').style.display = 'none';
+                alert('Error reading DynamoDB: ' + error.message + '\n\nCheck IAM permissions for DynamoDB access.');
+            }
+        }
+
+        function displayResult(dbRecord) {
+            console.log('Displaying result:', dbRecord);
+            
+            const resultBox = document.getElementById('resultBox');
+            const resultIcon = document.getElementById('resultIcon');
+            const resultStatus = document.getElementById('resultStatus');
+            const resultDetails = document.getElementById('resultDetails');
+            
+            document.getElementById('loading').style.display = 'none';
+            
+            // Check status from DynamoDB
+            const isGranted = dbRecord.status === 'GRANTED';
+            const employee = dbRecord.employee || 'Unknown';
+            const confidence = dbRecord.confidence || '0';
+            const timestamp = dbRecord.timestamp || 'N/A';
+            
+            if (isGranted) {
+                resultBox.className = 'result-box result-granted';
+                resultIcon.textContent = '✅';
+                resultStatus.textContent = 'ACCESS GRANTED';
+                resultDetails.innerHTML = `
+                    <p><strong>Employee:</strong> ${employee.replace(/_/g, ' ')}</p>
+                    <p><strong>Confidence:</strong> ${confidence}%</p>
+                    <p><strong>Timestamp:</strong> ${new Date(timestamp).toLocaleString()}</p>
+                    <p style="margin-top: 15px; font-size: 0.9em; opacity: 0.8;">
+                        ✓ Face matched against AWS Rekognition collection<br>
+                        ✓ Entry logged in DynamoDB
+                    </p>
+                `;
+            } else {
+                resultBox.className = 'result-box result-denied';
+                resultIcon.textContent = '❌';
+                resultStatus.textContent = 'ACCESS DENIED';
+                resultDetails.innerHTML = `
+                    <p><strong>Status:</strong> Face not recognized</p>
+                    <p><strong>Employee:</strong> ${employee}</p>
+                    <p><strong>Timestamp:</strong> ${new Date(timestamp).toLocaleString()}</p>
+                    <p style="margin-top: 15px; font-size: 0.9em; opacity: 0.8;">
+                        ⚠ No match found in employee database<br>
+                        ✓ Unauthorized access attempt logged
+                    </p>
+                `;
+            }
+            
+            resultBox.style.display = 'block';
+        }
+        
+        // Check AWS configuration on page load
+        window.addEventListener('load', function() {
+            if (IDENTITY_POOL_ID === 'YOUR_IDENTITY_POOL_ID_HERE') {
+                alert('⚠️ CONFIGURATION REQUIRED\n\nPlease edit the HTML file and replace:\n- IDENTITY_POOL_ID\n\nCheck the comments in the code for instructions.');
+            } else {
+                console.log('AWS SDK configured successfully');
+                console.log('Region:', AWS_REGION);
+                console.log('Identity Pool:', IDENTITY_POOL_ID);
+            }
+        });
+    </script>
+</body>
+</html>
